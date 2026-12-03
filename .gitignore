@@ -1,0 +1,17 @@
+# .NET / Visual Studio build outputs
+BrisaWindows/bin/
+BrisaWindows/obj/
+*.user
+*.suo
+.vs/
+
+# Compiled release folders & zip packages (published via GitHub Releases)
+Brisa/
+dist/
+*.zip
+
+# Personal notes / OS files
+Link_GitHub.txt
+Thumbs.db
+desktop.ini
+.DS_Store

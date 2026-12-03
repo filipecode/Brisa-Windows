@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Brisa</AssemblyName>
+    <RootNamespace>Brisa</RootNamespace>
+    <ApplicationIcon Condition="Exists('Assets\brisa.ico')">Assets\brisa.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Product>Brisa</Product>
+    <Description>Um feed realmente seu. App minimalista de YouTube para Windows.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="web\estilo.css" />
+    <EmbeddedResource Include="web\tela.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\brisa.ico" Condition="Exists('Assets\brisa.ico')" />
+  </ItemGroup>
+
+</Project>

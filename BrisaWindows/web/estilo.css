@@ -197,16 +197,47 @@ ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer > #title-contain
    o player diminui pra caber e fica centralizado. Assim não sobra faixa preta embaixo nem dos lados. */
 /* só no modo teatro na janela normal: quando sai do modo teatro, o player volta pro #primary e o #full-bleed-container some */
 html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
   background: transparent !important;
   width: min(100%, calc((100vh - var(--tela-topo) - 72px) * var(--ytd-watch-flexy-width-ratio, 16) / var(--ytd-watch-flexy-height-ratio, 9))) !important;
-  aspect-ratio: var(--ytd-watch-flexy-width-ratio, 16) / var(--ytd-watch-flexy-height-ratio, 9);
-  height: auto !important; min-height: 0 !important; max-height: none !important;
+  height: min(calc(100vh - var(--tela-topo) - 72px), calc(100vw * var(--ytd-watch-flexy-height-ratio, 9) / var(--ytd-watch-flexy-width-ratio, 16))) !important;
+  min-height: 0 !important; max-height: none !important;
   margin: 0 auto !important;
+}
+/* quando há chat ao vivo aberto no modo teatro, usa a largura toda pra vídeo e chat ficarem lado a lado sem sobreposição */
+html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater][live-chat-present-and-expanded]:not([fullscreen]) #full-bleed-container,
+html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container:has(#panels-full-bleed-container ytd-live-chat-frame:not([collapsed])) {
+  width: 100% !important;
+  height: calc(100vh - var(--tela-topo) - 72px) !important;
+  aspect-ratio: auto !important;
 }
 html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy:not([theater]):not([fullscreen]) #full-bleed-container {
   display: none !important;
 }
-ytd-watch-flexy #full-bleed-container #player-full-bleed-container,
+ytd-watch-flexy #full-bleed-container > #player-full-bleed-container {
+  position: relative !important;
+  inset: auto !important;
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  order: 0 !important;
+}
+ytd-watch-flexy #full-bleed-container > #panels-full-bleed-container {
+  position: relative !important;
+  inset: auto !important;
+  flex: 0 0 auto !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  order: 1 !important;
+}
+ytd-watch-flexy #full-bleed-container > #panels-full-bleed-container:empty {
+  display: none !important;
+}
 ytd-watch-flexy #full-bleed-container #player-container,
 ytd-watch-flexy #full-bleed-container #movie_player {
   width: 100% !important; height: 100% !important; max-height: none !important; min-height: 0 !important;
@@ -535,11 +566,13 @@ html[tela-claro] .ytp-settings-menu, html[tela-claro] .ytp-tooltip-text-wrapper 
 html[tela-cinema], html[tela-cinema] body { overflow: hidden !important; }
 html[tela-cinema] body::before { display: none !important; }
 html[tela-cinema] ytd-watch-flexy #full-bleed-container {
+  display: flex !important; flex-direction: row !important;
   position: fixed !important; inset: 0 !important;
   width: 100vw !important; height: 100vh !important;
   max-height: none !important; min-height: 0 !important;
   z-index: 2100 !important; background: #000 !important;
 }
+html[tela-cinema] ytd-watch-flexy #panels-full-bleed-container { display: none !important; }
 html[tela-cinema] ytd-watch-flexy #player-full-bleed-container,
 html[tela-cinema] ytd-watch-flexy #player-full-bleed-container #player-container,
 html[tela-cinema] #movie_player {
@@ -742,23 +775,16 @@ ytd-watch-flexy #movie_player video.html5-main-video {
   object-fit: contain;
 }
 html:not([tela-cinema]) ytd-watch-flexy:not([fullscreen]) #movie_player { background: transparent !important; }
-/* a altura da área vem da proporção, e o Safari não usa essa altura pra porcentagem dos filhos:
-   a caixa de dentro fica presa nas quatro bordas da área */
-html:not([tela-cinema]) ytd-watch-flexy #full-bleed-container > #player-full-bleed-container {
-  position: absolute !important; inset: 0 !important; height: auto !important;
-}
 
 
 /* ---------- tela cheia do player (botão do YouTube ou tecla F) ----------
-   As contas de cima (largura descontando a barra, página empurrada pra baixo, faixa de esmaecer no topo)
-   são pra janela. Em tela cheia não tem barra: o player ocupa a tela inteira, com fundo preto.
-   Quem marca a tela cheia é o tela.js (html[tela-tela-cheia]), pelo aviso do próprio navegador:
-   dentro do app o YouTube não põe o atributo fullscreen no ytd-watch-flexy (testado em 2026-12-02).
-   Se a tela não tiver o formato do vídeo (16:10 do MacBook com vídeo 16:9), sobra a faixa preta fina
-   que qualquer player mostra, sem cortar a imagem. */
+   Em tela cheia o player e o chat ao vivo (se aberto) ficam lado a lado via flex, sem sobreposição. */
 html[tela-tela-cheia] body::before { display: none !important; }
 html[tela-tela-cheia] ytd-page-manager { margin-top: 0 !important; }
 html[tela-tela-cheia] ytd-watch-flexy #full-bleed-container {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
   width: 100vw !important; height: 100vh !important;
   max-height: none !important; min-height: 0 !important;
   aspect-ratio: auto !important; margin: 0 !important;

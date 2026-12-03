@@ -347,7 +347,10 @@
   window.telaCinema = (ligar) => {
     ligar = !!ligar && location.pathname === '/watch';
     if (ligar === cinema) return cinema;
-    if (ligar) { try { montarPainel(); } catch (e) { painel = null; return false; } }
+    if (ligar) {
+      teatro();
+      try { montarPainel(); } catch (e) { painel = null; return false; }
+    }
     cinema = ligar;
     if (ligar) {
       html.setAttribute('tela-cinema', '');

@@ -58,6 +58,7 @@
   window.telaTema = (c) => { claro = !!c; aplicarTema(); };
 
   // coluna "A seguir" na página do vídeo: "todas", "inscritos" ou "desligadas"
+  var recFiltroPronto = false;
   let modoRec = typeof TELA_MODO_REC === 'string'
     ? TELA_MODO_REC
     : ((typeof TELA_SEM_REC !== 'undefined' && TELA_SEM_REC === true) ? 'desligadas' : 'inscritos');
@@ -72,7 +73,7 @@
       html.removeAttribute('tela-sem-recomendacoes');
       html.removeAttribute('tela-rec-inscritos');
     }
-    if (typeof aplicarFiltroRecomendacoes === 'function') aplicarFiltroRecomendacoes(true);
+    if (recFiltroPronto) { try { aplicarFiltroRecomendacoes(true); } catch (e) {} }
   };
   aplicarRec();
   window.telaRecomendacoes = (valor) => {
@@ -859,16 +860,20 @@
     extras.forEach((v) => box.appendChild(montarCartaoExtra(v)));
   }
 
+  recFiltroPronto = true;
+  try { coletarInscricoes(); aplicarFiltroRecomendacoes(true); } catch (e) {}
+
   setInterval(() => {
-    coletarInscricoes();
-    aplicarFiltroRecomendacoes(false);
+    try {
+      coletarInscricoes();
+      aplicarFiltroRecomendacoes(false);
+    } catch (e) {}
   }, 900);
 
   function arrumar() {
     porEstilo();
-    ajustarChatTeatro();
-    coletarInscricoes();
-    aplicarFiltroRecomendacoes(true);
+    try { ajustarChatTeatro(); } catch (e) {}
+    try { coletarInscricoes(); aplicarFiltroRecomendacoes(true); } catch (e) {}
     let n = 0;
     const tentar = () => { if (!teatro() && n++ < 20) setTimeout(tentar, 250); };
     tentar();

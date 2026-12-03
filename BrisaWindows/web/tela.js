@@ -453,8 +453,51 @@
   document.addEventListener('DOMContentLoaded', aplicarTextos);
   window.telaIdioma = (t) => { textos = t || {}; aplicarTextos(); };
 
+  // ---------- chat ao vivo no modo teatro (fora da tela cheia) ----------
+  // Quando o YouTube fixa o chat na lateral direita (fora do #full-bleed-container ou com position: fixed/absolute),
+  // mede a largura exata ocupada à direita e reserva esse espaço em --tela-chat-w para o chat nunca sobrepor o vídeo.
+  let ultimoChatW = 0;
+  function ajustarChatTeatro() {
+    let w = 0;
+    const emTelaCheia = html.hasAttribute('tela-tela-cheia');
+    if (location.pathname === '/watch' && !cinema && !emTelaCheia) {
+      const flexy = document.querySelector('ytd-watch-flexy:not([hidden])');
+      const fb = flexy && flexy.querySelector('#full-bleed-container');
+      if (flexy && fb && flexy.hasAttribute('theater') && !flexy.hasAttribute('fullscreen')) {
+        const chat = flexy.querySelector('ytd-live-chat-frame:not([collapsed])');
+        if (chat) {
+          const r = chat.getBoundingClientRect();
+          const fbRect = fb.getBoundingClientRect();
+          if (r.width > 120 && r.height > 120 && r.top < fbRect.bottom - 20 && r.right > window.innerWidth - 80) {
+            const posChat = getComputedStyle(chat).position;
+            const posPai = chat.parentElement ? getComputedStyle(chat.parentElement).position : '';
+            const flutuante = !fb.contains(chat) || posChat === 'fixed' || posChat === 'absolute' || posPai === 'fixed' || posPai === 'absolute';
+            if (flutuante) {
+              const espaco = Math.ceil(window.innerWidth - r.left);
+              if (espaco > 120 && espaco < window.innerWidth * 0.65) w = espaco;
+            }
+          }
+        }
+      }
+    }
+    if (w !== ultimoChatW) {
+      ultimoChatW = w;
+      if (w > 0) {
+        html.style.setProperty('--tela-chat-w', w + 'px');
+        html.setAttribute('tela-chat-aberto', '');
+      } else {
+        html.removeAttribute('tela-chat-aberto');
+        html.style.removeProperty('--tela-chat-w');
+      }
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
+    }
+  }
+  setInterval(ajustarChatTeatro, 350);
+  window.addEventListener('resize', ajustarChatTeatro);
+
   function arrumar() {
     porEstilo();
+    ajustarChatTeatro();
     let n = 0;
     const tentar = () => { if (!teatro() && n++ < 20) setTimeout(tentar, 250); };
     tentar();

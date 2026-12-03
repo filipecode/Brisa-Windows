@@ -208,10 +208,22 @@ html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([ful
 }
 /* quando há chat ao vivo aberto no modo teatro, usa a largura toda pra vídeo e chat ficarem lado a lado sem sobreposição */
 html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater][live-chat-present-and-expanded]:not([fullscreen]) #full-bleed-container,
-html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container:has(#panels-full-bleed-container ytd-live-chat-frame:not([collapsed])) {
+html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container:has(ytd-live-chat-frame:not([collapsed])) {
   width: 100% !important;
   height: calc(100vh - var(--tela-topo) - 72px) !important;
   aspect-ratio: auto !important;
+}
+/* quando o YouTube fixa o chat ao vivo na lateral direita fora do #full-bleed-container (modo teatro fora da tela cheia),
+   o tela.js mede a largura exata do chat em --tela-chat-w e reserva esse espaço à direita pra nunca sobrepor o vídeo */
+html[tela-chat-aberto]:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container {
+  width: calc(100% - var(--tela-chat-w, 420px)) !important;
+  max-width: calc(100% - var(--tela-chat-w, 420px)) !important;
+  height: min(calc(100vh - var(--tela-topo) - 72px), calc((100vw - var(--tela-chat-w, 420px)) * var(--ytd-watch-flexy-height-ratio, 9) / var(--ytd-watch-flexy-width-ratio, 16))) !important;
+  margin: 0 !important;
+}
+html[tela-chat-aberto]:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) #columns {
+  max-width: calc(100% - var(--tela-chat-w, 420px)) !important;
+  margin: 0 !important;
 }
 html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy:not([theater]):not([fullscreen]) #full-bleed-container {
   display: none !important;

@@ -214,16 +214,35 @@ html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([ful
   aspect-ratio: auto !important;
 }
 /* quando o YouTube fixa o chat ao vivo na lateral direita fora do #full-bleed-container (modo teatro fora da tela cheia),
-   o tela.js mede a largura exata do chat em --tela-chat-w e reserva esse espaço à direita pra nunca sobrepor o vídeo */
+   ancoramos o chat em position: absolute no topo do ytd-watch-flexy (sem barra preta acima e acompanhando o scroll com o vídeo,
+   sem nunca sobrepor os vídeos "A seguir" ao rolar a página) */
+html[tela-chat-aberto]:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) {
+  position: relative !important;
+}
 html[tela-chat-aberto]:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) #full-bleed-container {
-  width: calc(100% - var(--tela-chat-w, 420px)) !important;
-  max-width: calc(100% - var(--tela-chat-w, 420px)) !important;
-  height: min(calc(100vh - var(--tela-topo) - 72px), calc((100vw - var(--tela-chat-w, 420px)) * var(--ytd-watch-flexy-height-ratio, 9) / var(--ytd-watch-flexy-width-ratio, 16))) !important;
+  width: calc(100% - var(--tela-chat-w, 402px)) !important;
+  max-width: calc(100% - var(--tela-chat-w, 402px)) !important;
+  height: min(calc(100vh - var(--tela-topo) - 72px), calc((100vw - var(--tela-chat-w, 402px)) * var(--ytd-watch-flexy-height-ratio, 9) / var(--ytd-watch-flexy-width-ratio, 16))) !important;
   margin: 0 !important;
 }
-html[tela-chat-aberto]:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) #columns {
-  max-width: calc(100% - var(--tela-chat-w, 420px)) !important;
+html[tela-chat-aberto]:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) [data-tela-chat-ancora] {
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: auto !important;
+  left: auto !important;
+  height: var(--tela-fb-h, calc(100vh - var(--tela-topo) - 72px)) !important;
+  max-height: var(--tela-fb-h, calc(100vh - var(--tela-topo) - 72px)) !important;
   margin: 0 !important;
+  padding-top: 0 !important;
+}
+html[tela-chat-aberto]:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) [data-tela-chat-ancora] > *,
+html[tela-chat-aberto]:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy[theater]:not([fullscreen]) [data-tela-chat-ancora] ytd-live-chat-frame {
+  height: 100% !important;
+  max-height: 100% !important;
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  top: 0 !important;
 }
 html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy:not([theater]):not([fullscreen]) #full-bleed-container {
   display: none !important;

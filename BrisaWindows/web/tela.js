@@ -454,11 +454,34 @@
   window.telaIdioma = (t) => { textos = t || {}; aplicarTextos(); };
 
   // ---------- chat ao vivo no modo teatro (fora da tela cheia) ----------
-  // Quando o YouTube fixa o chat na lateral direita (fora do #full-bleed-container ou com position: fixed/absolute),
-  // mede a largura exata ocupada à direita e reserva esse espaço em --tela-chat-w para o chat nunca sobrepor o vídeo.
-  let ultimoChatW = 0;
+  // Quando o YouTube fixa o chat na lateral direita (fora do #full-bleed-container), ancora o painel no topo do
+  // ytd-watch-flexy (alinhado ao topo e à altura do vídeo, sem faixa preta acima e acompanhando o scroll pra não
+  // cobrir "A seguir" quando o usuário rola a página).
+  let ultimoEstadoChat = '';
+  let ancoraAtual = null;
+  function limparAncoraChat() {
+    if (ancoraAtual) {
+      ancoraAtual.removeAttribute('data-tela-chat-ancora');
+      ancoraAtual = null;
+    }
+    document.querySelectorAll('[data-tela-chat-ancora]').forEach((e) => e.removeAttribute('data-tela-chat-ancora'));
+  }
+  function encontrarAncoraChat(chat, flexy, fb) {
+    if (fb.contains(chat)) return null;
+    let el = chat;
+    let candidatoFixed = null;
+    let candidatoPainel = null;
+    while (el && el !== flexy && el !== document.body) {
+      if (el.hasAttribute('data-tela-chat-ancora')) return el;
+      if (el.id === 'panels-full-bleed-container') candidatoPainel = el;
+      if (getComputedStyle(el).position === 'fixed') candidatoFixed = el;
+      el = el.parentElement;
+    }
+    return candidatoFixed || candidatoPainel;
+  }
   function ajustarChatTeatro() {
-    let w = 0;
+    let w = 0, h = 0;
+    let novaAncora = null;
     const emTelaCheia = html.hasAttribute('tela-tela-cheia');
     if (location.pathname === '/watch' && !cinema && !emTelaCheia) {
       const flexy = document.querySelector('ytd-watch-flexy:not([hidden])');
@@ -467,32 +490,48 @@
         const chat = flexy.querySelector('ytd-live-chat-frame:not([collapsed])');
         if (chat) {
           const r = chat.getBoundingClientRect();
-          const fbRect = fb.getBoundingClientRect();
-          if (r.width > 120 && r.height > 120 && r.top < fbRect.bottom - 20 && r.right > window.innerWidth - 80) {
-            const posChat = getComputedStyle(chat).position;
-            const posPai = chat.parentElement ? getComputedStyle(chat.parentElement).position : '';
-            const flutuante = !fb.contains(chat) || posChat === 'fixed' || posChat === 'absolute' || posPai === 'fixed' || posPai === 'absolute';
-            if (flutuante) {
-              const espaco = Math.ceil(window.innerWidth - r.left);
-              if (espaco > 120 && espaco < window.innerWidth * 0.65) w = espaco;
+          if (r.width > 120 && r.height > 120) {
+            const anc = encontrarAncoraChat(chat, flexy, fb);
+            if (anc) {
+              novaAncora = anc;
+              const ar = anc.getBoundingClientRect();
+              const largura = Math.ceil(Math.max(r.width, ar.width));
+              const altura = Math.round(fb.offsetHeight);
+              if (largura > 120 && largura < window.innerWidth * 0.65 && altura > 180) {
+                w = largura;
+                h = altura;
+              }
             }
           }
         }
       }
     }
-    if (w !== ultimoChatW) {
-      ultimoChatW = w;
+
+    if (w > 0 && novaAncora) {
+      if (ancoraAtual && ancoraAtual !== novaAncora) ancoraAtual.removeAttribute('data-tela-chat-ancora');
+      ancoraAtual = novaAncora;
+      if (!novaAncora.hasAttribute('data-tela-chat-ancora')) novaAncora.setAttribute('data-tela-chat-ancora', '1');
+    } else {
+      limparAncoraChat();
+    }
+
+    const estado = w > 0 ? (w + 'x' + h) : '';
+    if (estado !== ultimoEstadoChat) {
+      const mudouLargura = (estado.split('x')[0] || '') !== (ultimoEstadoChat.split('x')[0] || '');
+      ultimoEstadoChat = estado;
       if (w > 0) {
         html.style.setProperty('--tela-chat-w', w + 'px');
+        html.style.setProperty('--tela-fb-h', h + 'px');
         html.setAttribute('tela-chat-aberto', '');
       } else {
         html.removeAttribute('tela-chat-aberto');
         html.style.removeProperty('--tela-chat-w');
+        html.style.removeProperty('--tela-fb-h');
       }
-      setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
+      if (mudouLargura) setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
     }
   }
-  setInterval(ajustarChatTeatro, 350);
+  setInterval(ajustarChatTeatro, 300);
   window.addEventListener('resize', ajustarChatTeatro);
 
   function arrumar() {

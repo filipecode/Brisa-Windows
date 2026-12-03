@@ -38,7 +38,15 @@ Um jeito calmo e minimalista de assistir YouTube no Windows, sem Shorts e com Yo
 2. Extraia o conteúdo do `.zip` em uma pasta de sua preferência.
 3. Execute **`Brisa.exe`**.
 
-> **Aviso do Windows SmartScreen:** como este app é open-source e não possui assinatura digital paga da Microsoft, na primeira execução o Windows pode exibir *"O Windows protegeu o computador"*. Para abrir normalmente, clique em **Mais informações → Executar assim mesmo**.
+#### Avisos de segurança do Windows na primeira abertura
+Como o Brisa para Windows é um projeto gratuito e open-source **sem certificado digital pago** (emitido por certificadoras como DigiCert ou Microsoft Trusted Signing), o Windows não reconhece a assinatura do executável e pode exibir um dos avisos abaixo:
+
+- **Windows SmartScreen (*"O Windows protegeu o computador"*):** clique em **Mais informações → Executar assim mesmo**.
+- **Controle Inteligente de Aplicativos (Smart App Control no Windows 11):** quando está no modo *Ativado*, o Windows 11 bloqueia qualquer executável `.exe` ou `.dll` que não tenha assinatura digital paga — inclusive aplicativos open-source do GitHub ou compilados por você mesmo. Para permitir a execução:
+  1. Abra **Segurança do Windows → Controle de aplicativos e do navegador → Configurações do Controle Inteligente de Aplicativos**.
+  2. Altere para **Desativado** *(o Windows Defender Antivírus e o SmartScreen tradicional continuam 100% ativos protegendo o seu PC; observe que, segundo a Microsoft, o Controle Inteligente só pode ser religado posteriormente restaurando/reinstalando o Windows)*.
+
+*(Se preferir não confiar em binários prontos, você pode ler todo o código-fonte abaixo e compilar o seu próprio `Brisa.exe` localmente.)*
 
 ### Compilar a partir do código-fonte
 
@@ -51,6 +59,23 @@ dotnet publish BrisaWindows\Brisa.csproj -c Release -o Brisa
 ```
 
 O executável será gerado em `Brisa\Brisa.exe`.
+
+---
+
+## Segurança e privacidade
+
+Este projeto foi construído com foco em transparência total e proteção de quem usa:
+
+- **100% código aberto e auditável:** o projeto tem apenas poucos arquivos de código-fonte (`BrisaWindows/`), sem código ofuscado nem bibliotecas ocultas. Qualquer pessoa pode ler cada linha antes de usar ou compilar o próprio executável.
+- **Zero coleta ou envio de dados:** não há telemetria, analytics, servidores intermediários nem comunicação com terceiros. O app só se conecta aos domínios oficiais do **Google e YouTube** (`youtube.com`, `music.youtube.com`, `google.com`, `gstatic.com`, `googleusercontent.com`, `ytimg.com`, `googlevideo.com`, `ggpht.com`).
+- **Sua conta fica apenas no seu computador:** o login do Google e os cookies da sessão são armazenados exclusivamente na pasta local do seu perfil do Windows (`%LocalAppData%\Brisa\WebView2Data\`). Nem o autor nem terceiros têm acesso à sua conta.
+- **Não executa outros programas nem baixa arquivos no seu PC:**
+  - **Protocolos externos do Windows bloqueados:** o WebView2 bloqueia qualquer tentativa de acionar esquemas externos (`file://`, `ms-msdt:`, `shell:`, `cmd:`, `mailto:`, etc.) via `LaunchingExternalUriScheme` e validação estrita na navegação.
+  - **Downloads bloqueados:** `DownloadStarting` é cancelado automaticamente para evitar downloads indesejados pelo navegador interno.
+  - **Permissões sensíveis negadas:** câmera, microfone, localização, leitura da área de transferência e acesso a arquivos locais são negados automaticamente (`PermissionRequested`).
+  - **Links web externos:** apenas links comuns da web (`http://` ou `https://`, como links na descrição de um vídeo) são abertos no seu navegador padrão — nunca arquivos locais nem outros programas.
+- **Foto do perfil isolada:** a única requisição `HttpClient` do código serve apenas para exibir sua foto na barra superior; ela aceita exclusivamente **HTTPS em CDNs oficiais do Google**, sem enviar cookies, sem seguir redirecionamentos e com limite máximo de 512 KB.
+- **Superfície reduzida no WebView2:** `AreHostObjectsAllowed`, `AreDevToolsEnabled`, `IsPasswordAutosaveEnabled` e `IsGeneralAutofillEnabled` ficam desabilitados, e a ponte interna JS → C# só aceita mensagens vindas de páginas `https://` do YouTube/Google para duas ações visuais (`sairCinema` e `telaCheia`).
 
 ---
 
@@ -95,8 +120,8 @@ No modo cinema: `Espaço` pausa/toca, `←` e `→` pulam 10 segundos, `Esc` sai
 - **Configurable top tabs** (Subscriptions, Watch Later, Recommended, History, Playlists, Channels, and Music) + optional hiding of video page recommendations.
 - **Cinema mode** (`Ctrl+Shift+C`), **Light/Dark theme**, **interface zoom** (`Ctrl++`/`Ctrl+-`/`Ctrl+0`), adaptive 1–6 column grid, and optional tab preloading.
 - **Full English, Portuguese, and Spanish support:** automatically follows your Windows language, or switch anytime in **App settings** (YouTube and YouTube Music UI languages switch automatically too).
-- **Privacy first:** your Google login stays strictly local on your PC. Nothing is collected or sent anywhere.
-- **Install:** download `Brisa-Windows-v1.0.0.zip` from [Releases](../../releases), unzip, and run `Brisa.exe` (requires Windows 10/11, Edge WebView2, and .NET 8 Desktop Runtime). Not affiliated with YouTube or Google. MIT License.
+- **Security & privacy by design:** 100% open-source and auditable. Your Google login stays strictly local (`%LocalAppData%\Brisa\`), zero telemetry or third-party connections (only official Google/YouTube domains), blocks external Windows URI schemes (`file://`, `ms-msdt:`, etc.), blocks drive-by downloads, and denies camera/mic/location/file permissions.
+- **Install:** download `Brisa-Windows-v1.0.0.zip` from [Releases](../../releases), unzip, and run `Brisa.exe` (requires Windows 10/11, Edge WebView2, and .NET 8 Desktop Runtime). Because this is an unsigned open-source app, Windows SmartScreen (*More info → Run anyway*) or Windows 11 Smart App Control (which blocks all unsigned apps when set to On) may warn on first launch — you can also inspect and compile the source yourself with `dotnet publish`. Not affiliated with YouTube or Google. MIT License.
 
 ---
 
@@ -109,5 +134,5 @@ No modo cinema: `Espaço` pausa/toca, `←` e `→` pulam 10 segundos, `Esc` sai
 - **Pestañas configurables** (Suscripciones, Ver más tarde, Recomendados, Historial, Listas, Canales y Música) y opción para ocultar las recomendaciones junto a los comentarios.
 - **Modo cine** (`Ctrl+Shift+C`), **tema claro/oscuro**, **zoom de interfaz** (`Ctrl++`/`Ctrl+-`/`Ctrl+0`) y cuadrícula adaptable de 1 a 6 columnas.
 - **Soporte completo en Español, Portugués e Inglés:** sigue automáticamente el idioma de Windows o permite cambiarlo en **Ajustes de la app** (cambiando también el idioma de YouTube y YouTube Music).
-- **Privacidad local:** tu cuenta de Google queda guardada únicamente en tu PC. No recopila ningún dato.
-- **Instalación:** descarga `Brisa-Windows-v1.0.0.zip` en [Releases](../../releases), descomprime y ejecuta `Brisa.exe` (requiere Windows 10/11, Edge WebView2 y .NET 8 Desktop Runtime). No está afiliado a YouTube ni a Google. Licencia MIT.
+- **Seguridad y privacidad:** 100% open-source y auditable. Tu cuenta de Google queda guardada únicamente en tu PC (`%LocalAppData%\Brisa\`), sin telemetría ni servidores externos (solo dominios oficiales de Google/YouTube), bloquea protocolos externos de Windows, descargas y permisos sensibles (cámara, micrófono, ubicación, archivos).
+- **Instalación:** descarga `Brisa-Windows-v1.0.0.zip` en [Releases](../../releases), descomprime y ejecuta `Brisa.exe` (requiere Windows 10/11, Edge WebView2 y .NET 8 Desktop Runtime). Al ser un proyecto open-source sin firma digital paga, Windows SmartScreen (*Más información → Ejecutar de todas formas*) o el Control Inteligente de Aplicaciones de Windows 11 (cuando está activado) pueden bloquear ejecutables sin firma — también puedes revisar y compilar el código fuente con `dotnet publish`. No está afiliado a YouTube ni a Google. Licencia MIT.

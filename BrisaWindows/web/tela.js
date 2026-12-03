@@ -57,11 +57,29 @@
   new MutationObserver(aplicarTema).observe(html, { attributes: true, attributeFilter: ['dark', 'tela-claro'] });
   window.telaTema = (c) => { claro = !!c; aplicarTema(); };
 
-  // coluna "A seguir" na página do vídeo: o host põe TELA_SEM_REC; telaRecomendacoes(true/false) troca na hora
-  let semRec = typeof TELA_SEM_REC !== 'undefined' && TELA_SEM_REC === true;
-  const aplicarRec = () => { if (semRec) html.setAttribute('tela-sem-recomendacoes', ''); else html.removeAttribute('tela-sem-recomendacoes'); };
+  // coluna "A seguir" na página do vídeo: "todas", "inscritos" ou "desligadas"
+  let modoRec = typeof TELA_MODO_REC === 'string'
+    ? TELA_MODO_REC
+    : ((typeof TELA_SEM_REC !== 'undefined' && TELA_SEM_REC === true) ? 'desligadas' : 'inscritos');
+  const aplicarRec = () => {
+    if (modoRec === 'desligadas') {
+      html.setAttribute('tela-sem-recomendacoes', '');
+      html.removeAttribute('tela-rec-inscritos');
+    } else if (modoRec === 'inscritos') {
+      html.removeAttribute('tela-sem-recomendacoes');
+      html.setAttribute('tela-rec-inscritos', '');
+    } else {
+      html.removeAttribute('tela-sem-recomendacoes');
+      html.removeAttribute('tela-rec-inscritos');
+    }
+    if (typeof aplicarFiltroRecomendacoes === 'function') aplicarFiltroRecomendacoes(true);
+  };
   aplicarRec();
-  window.telaRecomendacoes = (mostrar) => { semRec = !mostrar; aplicarRec(); };
+  window.telaRecomendacoes = (valor) => {
+    if (typeof valor === 'string') modoRec = valor;
+    else modoRec = valor ? 'todas' : 'desligadas';
+    aplicarRec();
+  };
 
   // estilo
   function porEstilo() {
@@ -448,6 +466,8 @@
       if (pulos[0] && textos.voltar) pulos[0].title = textos.voltar;
       if (pulos[1] && textos.avancar) pulos[1].title = textos.avancar;
     }
+    const subRec = document.querySelector('#tela-rec-extra .tela-rec-extra-titulo');
+    if (subRec && textos.dasInscricoes) subRec.textContent = textos.dasInscricoes;
   }
   aplicarTextos();
   document.addEventListener('DOMContentLoaded', aplicarTextos);
@@ -534,9 +554,321 @@
   setInterval(ajustarChatTeatro, 300);
   window.addEventListener('resize', ajustarChatTeatro);
 
+  // ---------- recomendações "A seguir" apenas de canais inscritos (Opção B: filtra + completa com Inscrições) ----------
+  const CHAVE_INSCRITOS = 'brisa-inscritos-v1';
+  const CHAVE_FEED = 'brisa-feed-videos-v1';
+  const normNome = (s) => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const normCaminhoCanal = (href) => {
+    if (!href) return '';
+    try {
+      const u = new URL(href, location.origin);
+      const p = decodeURIComponent(u.pathname).replace(/\/+$/, '').toLowerCase();
+      if (/^\/@[^/]+$/.test(p) || /^\/channel\/uc[\w-]{22}$/i.test(p) || /^\/c\/[^/]+$/.test(p) || /^\/user\/[^/]+$/.test(p)) return p;
+    } catch (e) {}
+    return '';
+  };
+  const idVideoDeHref = (href) => {
+    if (!href) return '';
+    try {
+      const u = new URL(href, location.origin);
+      if (u.pathname === '/watch') return u.searchParams.get('v') || '';
+    } catch (e) {}
+    return '';
+  };
+
+  let inscNomes = new Set();
+  let inscCaminhos = new Set();
+  let feedVideos = [];
+  function carregarDadosInscritos() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CHAVE_INSCRITOS) || '{}');
+      inscNomes = new Set(Array.isArray(raw.nomes) ? raw.nomes : []);
+      inscCaminhos = new Set(Array.isArray(raw.caminhos) ? raw.caminhos : []);
+    } catch (e) {}
+    try {
+      const fv = JSON.parse(localStorage.getItem(CHAVE_FEED) || '[]');
+      feedVideos = Array.isArray(fv) ? fv : [];
+    } catch (e) {}
+  }
+  carregarDadosInscritos();
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === CHAVE_INSCRITOS || ev.key === CHAVE_FEED) {
+      carregarDadosInscritos();
+      aplicarFiltroRecomendacoes(true);
+    }
+  });
+
+  let timerSalvarInsc = null;
+  function agendarSalvarInscritos() {
+    clearTimeout(timerSalvarInsc);
+    timerSalvarInsc = setTimeout(() => {
+      try {
+        localStorage.setItem(CHAVE_INSCRITOS, JSON.stringify({
+          nomes: Array.from(inscNomes).slice(0, 2000),
+          caminhos: Array.from(inscCaminhos).slice(0, 2000),
+        }));
+        localStorage.setItem(CHAVE_FEED, JSON.stringify(feedVideos.slice(0, 60)));
+      } catch (e) {}
+    }, 400);
+  }
+
+  function registrarCanalInscrito(nome, caminho) {
+    let mudou = false;
+    const n = normNome(nome);
+    const c = normCaminhoCanal(caminho);
+    if (n && n.length > 0 && !inscNomes.has(n)) { inscNomes.add(n); mudou = true; }
+    if (c && !inscCaminhos.has(c)) { inscCaminhos.add(c); mudou = true; }
+    return mudou;
+  }
+
+  function ehCanalInscrito(nome, caminho) {
+    const c = normCaminhoCanal(caminho);
+    if (c && inscCaminhos.has(c)) return true;
+    const n = normNome(nome);
+    if (n && inscNomes.has(n)) return true;
+    return false;
+  }
+
+  function extrairCanalDoCartao(card) {
+    const linkCanal = card.querySelector('a[href^="/@"], a[href^="/channel/UC"], a[href^="/c/"], a[href^="/user/"]');
+    const caminho = linkCanal ? linkCanal.getAttribute('href') : '';
+    let nome = '';
+    const seletoresNome = [
+      'ytd-channel-name yt-formatted-string#text',
+      'ytd-channel-name a',
+      '#channel-name #text',
+      '.yt-content-metadata-view-model__metadata-row:first-of-type',
+      '.ytContentMetadataViewModelMetadataRow:first-of-type',
+      '.yt-content-metadata-view-model-wiz__metadata-row:first-of-type',
+    ];
+    for (const sel of seletoresNome) {
+      const el = card.querySelector(sel);
+      if (el && el.textContent && el.textContent.trim()) {
+        nome = el.textContent.split(/[•·\n]/)[0].trim();
+        if (nome) break;
+      }
+    }
+    if (!nome && linkCanal && linkCanal.textContent) nome = linkCanal.textContent.trim();
+    return { nome, caminho };
+  }
+
+  function coletarInscricoes() {
+    let mudou = false;
+
+    // 1. Guia oculto do YouTube (contém canais inscritos)
+    document.querySelectorAll('ytd-guide-section-renderer ytd-guide-entry-renderer a[href^="/@"], ytd-guide-section-renderer ytd-guide-entry-renderer a[href^="/channel/UC"]').forEach((a) => {
+      const nome = (a.getAttribute('title') || a.textContent || '').trim();
+      if (registrarCanalInscrito(nome, a.getAttribute('href'))) mudou = true;
+    });
+
+    // 2. Aba Inscrições (/feed/subscriptions): coleta canais inscritos e vídeos recentes para completar o "A seguir"
+    if (location.pathname === '/feed/subscriptions') {
+      const novos = [];
+      const vistos = new Set();
+      document.querySelectorAll('ytd-browse[page-subtype="subscriptions"]:not([hidden]) ytd-rich-item-renderer').forEach((card) => {
+        if (card.querySelector('a[href^="/shorts/"]')) return;
+        const linkVid = card.querySelector('a[href*="/watch?v="]');
+        const id = idVideoDeHref(linkVid && linkVid.getAttribute('href'));
+        if (!id || vistos.has(id)) return;
+        vistos.add(id);
+
+        const { nome, caminho } = extrairCanalDoCartao(card);
+        if (registrarCanalInscrito(nome, caminho)) mudou = true;
+
+        const titEl = card.querySelector('#video-title, .yt-lockup-metadata-view-model__title, .ytLockupMetadataViewModelTitle, h3 a');
+        const titulo = ((titEl && (titEl.getAttribute('title') || titEl.textContent)) || '').trim();
+        const metaEl = card.querySelector('.yt-content-metadata-view-model__metadata-row:nth-of-type(2), .ytContentMetadataViewModelMetadataRow:nth-of-type(2), #metadata-line');
+        const meta = (metaEl ? metaEl.textContent : '').replace(/\s+/g, ' ').trim();
+        const durEl = card.querySelector('.yt-badge-shape__text, .badge-shape-wiz__text, ytd-thumbnail-overlay-time-status-renderer #text');
+        const duracao = (durEl ? durEl.textContent : '').trim();
+
+        if (titulo && nome) {
+          novos.push({ id, titulo, canal: nome, canalPath: normCaminhoCanal(caminho), meta, duracao });
+        }
+      });
+      if (novos.length > 0) {
+        const mapa = new Map();
+        novos.forEach((v) => mapa.set(v.id, v));
+        feedVideos.forEach((v) => { if (v && v.id && !mapa.has(v.id)) mapa.set(v.id, v); });
+        const combinado = Array.from(mapa.values()).slice(0, 60);
+        if (combinado.map((v) => v.id).join(',') !== feedVideos.map((v) => v.id).join(',')) {
+          feedVideos = combinado;
+          mudou = true;
+        }
+      }
+    }
+
+    // 3. Aba Canais (/feed/channels): lista completa de todos os canais inscritos
+    if (location.pathname === '/feed/channels') {
+      document.querySelectorAll('ytd-browse:not([hidden]) ytd-channel-renderer').forEach((card) => {
+        const a = card.querySelector('a#main-link, a.channel-link');
+        const tit = card.querySelector('#channel-title, ytd-channel-name #text');
+        const nome = (tit ? tit.textContent : (a ? a.textContent : '')).trim();
+        if (registrarCanalInscrito(nome, a && a.getAttribute('href'))) mudou = true;
+      });
+    }
+
+    // 4. Página do vídeo (/watch): se o botão indicar inscrito, garante que o canal atual esteja na lista
+    if (location.pathname === '/watch') {
+      const dono = document.querySelector('ytd-watch-metadata ytd-video-owner-renderer');
+      const btnSub = document.querySelector('ytd-watch-metadata ytd-subscribe-button-renderer');
+      const jaInscrito = !!(btnSub && (
+        btnSub.hasAttribute('subscribed') ||
+        btnSub.querySelector('button[aria-label*="Cancelar"], button[aria-label*="Unsubscribe"], button[aria-label*="Anular"], button[aria-label*="Inscrito"], button[aria-label*="Subscribed"], button[aria-label*="Suscrito"]')
+      ));
+      if (dono && jaInscrito) {
+        const a = dono.querySelector('a[href^="/@"], a[href^="/channel/UC"], ytd-channel-name a');
+        const nome = (dono.querySelector('ytd-channel-name #text, ytd-channel-name a')?.textContent || '').trim();
+        if (registrarCanalInscrito(nome, a && a.getAttribute('href'))) mudou = true;
+      }
+    }
+
+    if (mudou) agendarSalvarInscritos();
+  }
+
+  let ultimaAssinaturaExtra = '';
+  function limparFiltroRecomendacoes() {
+    document.querySelectorAll('[data-tela-rec-oculto]').forEach((e) => e.removeAttribute('data-tela-rec-oculto'));
+    const extra = document.getElementById('tela-rec-extra');
+    if (extra) extra.remove();
+    ultimaAssinaturaExtra = '';
+  }
+
+  function montarCartaoExtra(v) {
+    const a = document.createElement('a');
+    a.className = 'tela-rec-card';
+    a.href = '/watch?v=' + encodeURIComponent(v.id);
+
+    const thumbWrap = document.createElement('div');
+    thumbWrap.className = 'tela-rec-thumb';
+    const img = document.createElement('img');
+    img.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/mqdefault.jpg';
+    img.alt = '';
+    img.loading = 'lazy';
+    thumbWrap.appendChild(img);
+    if (v.duracao) {
+      const badge = document.createElement('span');
+      badge.className = 'tela-rec-dur';
+      badge.textContent = v.duracao;
+      thumbWrap.appendChild(badge);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'tela-rec-info';
+    const tit = document.createElement('div');
+    tit.className = 'tela-rec-tit';
+    tit.textContent = v.titulo;
+    const canal = document.createElement('div');
+    canal.className = 'tela-rec-canal';
+    canal.textContent = v.canal;
+    info.appendChild(tit);
+    info.appendChild(canal);
+    if (v.meta) {
+      const meta = document.createElement('div');
+      meta.className = 'tela-rec-meta';
+      meta.textContent = v.meta;
+      info.appendChild(meta);
+    }
+
+    a.appendChild(thumbWrap);
+    a.appendChild(info);
+    return a;
+  }
+
+  function aplicarFiltroRecomendacoes(forcar) {
+    if (modoRec !== 'inscritos' || location.pathname !== '/watch') {
+      limparFiltroRecomendacoes();
+      return;
+    }
+    if (inscNomes.size === 0 && inscCaminhos.size === 0) return;
+
+    const flexy = document.querySelector('ytd-watch-flexy:not([hidden])');
+    const secInner = flexy && flexy.querySelector('#secondary-inner');
+    const related = flexy && flexy.querySelector('#related');
+    if (!flexy || !secInner) return;
+
+    const videoAtual = new URLSearchParams(location.search).get('v') || '';
+    const mostrados = new Set();
+    if (videoAtual) mostrados.add(videoAtual);
+
+    let visiveis = 0;
+    if (related) {
+      const itens = related.querySelectorAll(
+        'ytd-compact-video-renderer, yt-lockup-view-model, ytd-compact-radio-renderer, ytd-compact-playlist-renderer, ytd-compact-movie-renderer, ytd-ad-slot-renderer'
+      );
+      itens.forEach((item) => {
+        const tag = item.tagName.toLowerCase();
+        if (tag !== 'ytd-compact-video-renderer' && tag !== 'yt-lockup-view-model') {
+          item.setAttribute('data-tela-rec-oculto', '1');
+          return;
+        }
+        if (item.querySelector('a[href^="/shorts/"], a[href*="start_radio=1"]')) {
+          item.setAttribute('data-tela-rec-oculto', '1');
+          return;
+        }
+        const { nome, caminho } = extrairCanalDoCartao(item);
+        const linkVid = item.querySelector('a[href*="/watch?v="]');
+        const vid = idVideoDeHref(linkVid && linkVid.getAttribute('href'));
+        if (ehCanalInscrito(nome, caminho) && (!vid || vid !== videoAtual)) {
+          item.removeAttribute('data-tela-rec-oculto');
+          visiveis++;
+          if (vid) mostrados.add(vid);
+        } else {
+          item.setAttribute('data-tela-rec-oculto', '1');
+        }
+      });
+    }
+
+    // Completa a barra lateral com vídeos recentes das suas Inscrições (até 10 vídeos no total)
+    const alvoMinimo = 10;
+    const faltam = Math.max(0, alvoMinimo - visiveis);
+    const extras = [];
+    if (faltam > 0 && feedVideos.length > 0) {
+      for (const v of feedVideos) {
+        if (!v || !v.id || mostrados.has(v.id)) continue;
+        mostrados.add(v.id);
+        extras.push(v);
+        if (extras.length >= faltam) break;
+      }
+    }
+
+    const rotulo = (textos && textos.dasInscricoes) || 'Das suas inscrições';
+    const assinatura = (visiveis > 0 ? '1:' : '0:') + rotulo + ':' + extras.map((v) => v.id).join(',');
+    if (!forcar && assinatura === ultimaAssinaturaExtra && document.getElementById('tela-rec-extra')) return;
+    ultimaAssinaturaExtra = assinatura;
+
+    let box = document.getElementById('tela-rec-extra');
+    if (extras.length === 0) {
+      if (box) box.remove();
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'tela-rec-extra';
+      secInner.appendChild(box);
+    } else if (box.parentElement !== secInner) {
+      secInner.appendChild(box);
+    }
+    box.replaceChildren();
+    if (visiveis > 0) {
+      const sub = document.createElement('div');
+      sub.className = 'tela-rec-extra-titulo';
+      sub.textContent = rotulo;
+      box.appendChild(sub);
+    }
+    extras.forEach((v) => box.appendChild(montarCartaoExtra(v)));
+  }
+
+  setInterval(() => {
+    coletarInscricoes();
+    aplicarFiltroRecomendacoes(false);
+  }, 900);
+
   function arrumar() {
     porEstilo();
     ajustarChatTeatro();
+    coletarInscricoes();
+    aplicarFiltroRecomendacoes(true);
     let n = 0;
     const tentar = () => { if (!teatro() && n++ < 20) setTimeout(tentar, 250); };
     tentar();

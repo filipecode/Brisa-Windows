@@ -789,6 +789,97 @@ ytd-browse[page-subtype="playlist"] ytd-playlist-video-renderer #menu {
    e a troca pela capa em alta pode chegar depois desse aviso */
 ytd-browse[page-subtype="playlist"] ytd-playlist-video-renderer ytd-thumbnail img { visibility: visible !important; }
 
+/* ---------- "A seguir" apenas de canais inscritos (Ajustes do app) ---------- */
+html[tela-rec-inscritos] [data-tela-rec-oculto],
+html[tela-rec-inscritos] #secondary yt-chip-cloud-renderer,
+html[tela-rec-inscritos] #secondary #chips,
+html[tela-rec-inscritos] #related ytd-continuation-item-renderer {
+  display: none !important;
+}
+#tela-rec-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+}
+.tela-rec-extra-titulo {
+  font-family: var(--tela-fonte-titulo);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tela-texto-2);
+  margin: 6px 0 2px;
+}
+a.tela-rec-card {
+  display: flex;
+  gap: 12px;
+  text-decoration: none !important;
+  color: inherit;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.tela-rec-thumb {
+  position: relative;
+  flex: 0 0 168px;
+  width: 168px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--tela-cartao);
+  transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease;
+}
+a.tela-rec-card:hover .tela-rec-thumb {
+  transform: scale(1.04) translateY(-2px);
+  box-shadow: 0 16px 32px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08);
+}
+html[tela-claro] a.tela-rec-card:hover .tela-rec-thumb {
+  box-shadow: 0 16px 32px rgba(0,0,0,.16), 0 0 0 1px rgba(0,0,0,.05);
+}
+.tela-rec-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tela-rec-dur {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(0,0,0,.78);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.tela-rec-info {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tela-rec-tit {
+  font-family: var(--tela-fonte-titulo);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--tela-texto);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tela-rec-canal,
+.tela-rec-meta {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--tela-texto-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---------- sem a coluna "A seguir" (Ajustes do app): só o player e, embaixo, descrição e comentários ---------- */
 html[tela-sem-recomendacoes] ytd-watch-flexy #secondary { display: none !important; }
 /* em janela estreita o YouTube passa pra uma coluna só e muda a lista "A seguir" pra baixo da descrição

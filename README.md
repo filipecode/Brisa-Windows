@@ -16,7 +16,7 @@ Um jeito calmo e minimalista de assistir YouTube no Windows, sem Shorts e com Yo
 - **Sem Shorts:** oculta Shorts das listas, buscas e canais. Links de Shorts são redirecionados automaticamente para o player normal.
 - **Abas configuráveis na barra superior:** Inscrições, Assistir mais tarde, Indicações (página inicial do YouTube), Histórico, Playlists, Canais e Música. Você pode ocultar qualquer aba (exceto Inscrições) nos **Ajustes do app**.
 - **YouTube Music integrado:** a aba **Música** abre o YouTube Music já logado com a mesma conta e continua tocando em segundo plano enquanto você navega pelas outras abas. A busca da barra pesquisa no Music quando essa aba está ativa.
-- **Página do vídeo limpa:** player amplo proporcional ao vídeo, com descrição e comentários abaixo. As **recomendações ao lado dos comentários** podem ser desligadas nos ajustes.
+- **Página do vídeo limpa e "A seguir" só das suas inscrições:** player amplo proporcional ao vídeo, com descrição e comentários abaixo. Nos **Ajustes do app**, você escolhe se a coluna **"A seguir"** mostra **Apenas canais inscritos** *(padrão — filtra o "A seguir" e completa com vídeos recentes das suas Inscrições)*, **Todas** ou **Desligadas**.
 - **Modo cinema (`Ctrl+Shift+C`):** apenas o vídeo ocupando toda a janela, com controles flutuantes que somem automaticamente.
 - **Grade adaptável:** ajusta automaticamente de 1 a 6 colunas conforme a largura da janela.
 - **Tema claro e escuro** e **zoom da interface** (`Ctrl++`, `Ctrl+-`, `Ctrl+0`).

@@ -64,6 +64,7 @@ public static class Textos
             Idioma.Pt => new Dictionary<string, string>
             {
                 ["aSeguir"] = "A seguir",
+                ["dasInscricoes"] = "Das suas inscrições",
                 ["sair"] = "Sair do modo cinema (Esc)",
                 ["voltar"] = "Voltar 10 segundos (←)",
                 ["tocar"] = "Tocar ou pausar (espaço)",
@@ -72,6 +73,7 @@ public static class Textos
             Idioma.En => new Dictionary<string, string>
             {
                 ["aSeguir"] = "Up next",
+                ["dasInscricoes"] = "From your subscriptions",
                 ["sair"] = "Exit cinema mode (Esc)",
                 ["voltar"] = "Back 10 seconds (←)",
                 ["tocar"] = "Play or pause (space)",
@@ -80,6 +82,7 @@ public static class Textos
             Idioma.Es => new Dictionary<string, string>
             {
                 ["aSeguir"] = "A continuación",
+                ["dasInscricoes"] = "De tus suscripciones",
                 ["sair"] = "Salir del modo cine (Esc)",
                 ["voltar"] = "Atrás 10 segundos (←)",
                 ["tocar"] = "Reproducir o pausar (espacio)",
@@ -128,6 +131,9 @@ public static class Textos
         ["Escuro"] = ("Dark", "Oscuro"),
         ["Claro"] = ("Light", "Claro"),
         ["Recomendações ao lado dos comentários"] = ("Recommendations next to comments", "Recomendaciones junto a los comentarios"),
+        ["Todas"] = ("All", "Todas"),
+        ["Apenas canais inscritos"] = ("Subscribed channels only", "Solo canales suscritos"),
+        ["Desligadas"] = ("Off", "Desactivadas"),
         ["Tamanho: {0}%"] = ("Size: {0}%", "Tamaño: {0}%"),
         ["Aumentar"] = ("Zoom In", "Ampliar"),
         ["Diminuir"] = ("Zoom Out", "Reducir"),

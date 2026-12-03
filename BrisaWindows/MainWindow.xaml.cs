@@ -301,10 +301,16 @@ public partial class MainWindow : Window
 
     // ---------- Scripts injetados no documento ----------
 
+    private string ModoRecAtual => _config.ModoRecomendacoes is "todas" or "inscritos" or "desligadas"
+        ? _config.ModoRecomendacoes
+        : (_config.SemRecomendacoes ? "desligadas" : "inscritos");
+
     private string MontarScriptYouTube()
     {
         var claroJs = _config.TemaClaro ? "true" : "false";
-        var semRecJs = _config.SemRecomendacoes ? "true" : "false";
+        var modoRec = ModoRecAtual;
+        var semRecJs = modoRec == "desligadas" ? "true" : "false";
+        var modoRecJson = JsonSerializer.Serialize(modoRec);
         var textosJson = JsonSerializer.Serialize(Textos.TextosDaPagina(IdiomaAtual));
         var cssJson = JsonSerializer.Serialize(_estiloCss);
 
@@ -314,6 +320,7 @@ public partial class MainWindow : Window
             "if (/(^|\\.)youtube\\.com$/.test(location.hostname) && location.hostname !== 'music.youtube.com') {\n" +
             $"const TELA_CLARO = {claroJs};\n" +
             $"const TELA_SEM_REC = {semRecJs};\n" +
+            $"const TELA_MODO_REC = {modoRecJson};\n" +
             $"const TELA_TEXTOS = {textosJson};\n" +
             $"const TELA_CSS = {cssJson};\n" +
             _telaJs + "\n}\n})();";
@@ -1049,17 +1056,19 @@ public partial class MainWindow : Window
 
     // ---------- Recomendações ao lado dos comentários ----------
 
-    private async Task AlternarRecomendacoesAsync()
+    private async Task EscolherModoRecomendacoesAsync(string modo)
     {
-        _config.SemRecomendacoes = !_config.SemRecomendacoes;
+        if (modo is not ("todas" or "inscritos" or "desligadas")) return;
+        _config.ModoRecomendacoes = modo;
+        _config.SemRecomendacoes = modo == "desligadas";
         _config.Save();
 
         await AtualizarScriptsEmTodasAbasAsync();
-        var mostrar = (!_config.SemRecomendacoes) ? "true" : "false";
+        var modoJson = JsonSerializer.Serialize(modo);
         foreach (var entry in _paginas.Values.ToList())
         {
             if (!entry.Initialized || entry.Caminho == AbaMusica) continue;
-            try { await entry.View.ExecuteScriptAsync($"window.telaRecomendacoes && window.telaRecomendacoes({mostrar})"); } catch { }
+            try { await entry.View.ExecuteScriptAsync($"window.telaRecomendacoes && window.telaRecomendacoes({modoJson})"); } catch { }
         }
     }
 
@@ -1347,10 +1356,12 @@ public partial class MainWindow : Window
         menu.Items.Add(subIdioma);
 
         // Recomendações ao lado dos comentários
-        menu.Items.Add(ActionItem(
-            Tr("Recomendações ao lado dos comentários"),
-            () => _ = AlternarRecomendacoesAsync(),
-            marcado: !_config.SemRecomendacoes));
+        var modoRec = ModoRecAtual;
+        var subRec = new MenuItem { Header = Tr("Recomendações ao lado dos comentários") };
+        subRec.Items.Add(ActionItem(Tr("Apenas canais inscritos"), () => _ = EscolherModoRecomendacoesAsync("inscritos"), marcado: modoRec == "inscritos"));
+        subRec.Items.Add(ActionItem(Tr("Todas"), () => _ = EscolherModoRecomendacoesAsync("todas"), marcado: modoRec == "todas"));
+        subRec.Items.Add(ActionItem(Tr("Desligadas"), () => _ = EscolherModoRecomendacoesAsync("desligadas"), marcado: modoRec == "desligadas"));
+        menu.Items.Add(subRec);
 
         // Tamanho da interface
         var subZoom = new MenuItem { Header = Tr("Tamanho da interface") };

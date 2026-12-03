@@ -7,6 +7,7 @@ public sealed class AppConfig
 {
     public bool TemaClaro { get; set; } = false;
     public bool SemRecomendacoes { get; set; } = false;
+    public string? ModoRecomendacoes { get; set; } // "todas", "inscritos", "desligadas"
     public string Idioma { get; set; } = "auto"; // "auto", "pt", "en", "es"
     public double Zoom { get; set; } = 1.0;
     public string PreCarregar { get; set; } = "desligado"; // "desligado", "principais", "todas"
@@ -39,6 +40,8 @@ public sealed class AppConfig
                 {
                     cfg.AbasOcultas ??= new List<string>();
                     cfg.Zoom = Math.Clamp(cfg.Zoom, 0.5, 2.0);
+                    if (cfg.ModoRecomendacoes is not ("todas" or "inscritos" or "desligadas"))
+                        cfg.ModoRecomendacoes = cfg.SemRecomendacoes ? "desligadas" : "inscritos";
                     return cfg;
                 }
             }
@@ -47,7 +50,7 @@ public sealed class AppConfig
         {
             // Se o arquivo estiver corrompido, volta para o padrão limpo.
         }
-        return new AppConfig();
+        return new AppConfig { ModoRecomendacoes = "inscritos" };
     }
 
     public void Save()

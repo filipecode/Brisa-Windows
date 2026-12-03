@@ -49,6 +49,14 @@ public partial class MainWindow : Window
         "gg.google.com"
     ];
 
+    private static readonly string[] HostsAvatarPermitidos =
+    [
+        "googleusercontent.com",
+        "ggpht.com",
+        "gstatic.com",
+        "ytimg.com"
+    ];
+
     private sealed class TabEntry
     {
         public required string Caminho { get; init; }
@@ -60,7 +68,15 @@ public partial class MainWindow : Window
         public bool Crashed { get; set; }
     }
 
-    private static readonly HttpClient Http = new();
+    private static readonly HttpClient Http = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(10),
+        MaxResponseContentBufferSize = 512 * 1024
+    };
 
     private readonly AppConfig _config;
     private readonly string _estiloCss;
@@ -105,17 +121,31 @@ public partial class MainWindow : Window
         return false;
     }
 
+    private static bool HostDeAvatar(string? host)
+    {
+        if (string.IsNullOrWhiteSpace(host)) return false;
+        var h = host.ToLowerInvariant();
+        foreach (var permitido in HostsAvatarPermitidos)
+        {
+            if (h == permitido || h.EndsWith("." + permitido, StringComparison.Ordinal))
+                return true;
+        }
+        return false;
+    }
+
+    // Abre apenas links web (http/https) no navegador padrão; nunca arquivos locais nem outros programas/protocolos.
     private static void AbrirForaDoApp(Uri uri)
     {
+        if (uri.IsFile || uri.IsUnc || string.IsNullOrWhiteSpace(uri.Host)) return;
         var esquema = uri.Scheme.ToLowerInvariant();
-        if (esquema is not ("http" or "https" or "mailto")) return;
+        if (esquema is not ("http" or "https")) return;
         try
         {
             Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }
         catch
         {
-            // Ignora erro caso não haja handler no sistema
+            // Ignora erro caso não haja navegador configurado
         }
     }
 
@@ -372,11 +402,19 @@ public partial class MainWindow : Window
         var core = wv.CoreWebView2;
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.AreDefaultContextMenusEnabled = true;
-        core.Settings.AreDevToolsEnabled = true;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreHostObjectsAllowed = false;
+        core.Settings.IsPasswordAutosaveEnabled = false;
+        core.Settings.IsGeneralAutofillEnabled = false;
         core.Settings.AreBrowserAcceleratorKeysEnabled = true;
         core.Profile.PreferredColorScheme = EsquemaCorWebView(caminho);
 
         await AtualizarScriptsDeInjecaoAsync(entry);
+
+        // Blindagem: impede o WebView2 de acionar protocolos externos do Windows, downloads ou permissões sensíveis
+        core.LaunchingExternalUriScheme += (_, args) => { args.Cancel = true; };
+        core.DownloadStarting += (_, args) => { args.Cancel = true; args.Handled = true; };
+        core.PermissionRequested += (_, args) => { args.State = CoreWebView2PermissionState.Deny; };
 
         core.NavigationStarting += (_, args) => OnNavigationStarting(entry, args);
         core.ContentLoading += (_, _) => _ = AvisarLayoutDaPaginaAsync(forcar: true, apenas: entry);
@@ -417,20 +455,31 @@ public partial class MainWindow : Window
 
     private void OnNavigationStarting(TabEntry entry, CoreWebView2NavigationStartingEventArgs args)
     {
-        if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri)) return;
+        if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri))
+        {
+            args.Cancel = true;
+            return;
+        }
         var esquema = uri.Scheme.ToLowerInvariant();
         if (esquema is "about" or "blob" or "data") return;
 
-        // Link de fora que passa pelo /redirect do YouTube: abre destino direto no navegador padrão
+        // Bloqueia qualquer protocolo que não seja web (file://, mailto:, ms-msdt:, shell:, etc.)
+        if (esquema is not ("http" or "https"))
+        {
+            args.Cancel = true;
+            return;
+        }
+
+        // Link de fora que passa pelo /redirect do YouTube: abre destino web no navegador padrão
         if (HostDeDentro(uri.Host) && uri.AbsolutePath == "/redirect")
         {
+            args.Cancel = true;
             var destino = ExtrairParametroQuery(uri.Query, "q");
             if (!string.IsNullOrEmpty(destino) && Uri.TryCreate(destino, UriKind.Absolute, out var fora))
             {
-                args.Cancel = true;
                 AbrirForaDoApp(fora);
-                return;
             }
+            return;
         }
 
         // Shorts abre como vídeo normal
@@ -446,8 +495,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Links externos abrem no navegador padrão
-        if (!HostDeDentro(uri.Host) && esquema is "http" or "https")
+        // Links externos web abrem no navegador padrão
+        if (!HostDeDentro(uri.Host))
         {
             args.Cancel = true;
             AbrirForaDoApp(uri);
@@ -509,6 +558,9 @@ public partial class MainWindow : Window
     {
         args.Handled = true;
         if (!Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri)) return;
+        var esquema = uri.Scheme.ToLowerInvariant();
+        if (esquema is not ("http" or "https")) return;
+
         if (HostDeDentro(uri.Host))
         {
             entry.View.CoreWebView2.Navigate(uri.AbsoluteUri);
@@ -522,6 +574,13 @@ public partial class MainWindow : Window
     private void OnWebMessageReceived(TabEntry entry, CoreWebView2WebMessageReceivedEventArgs args)
     {
         if (entry != _atual) return;
+        // Só aceita mensagens vindas de páginas HTTPS do próprio YouTube/Google
+        if (!Uri.TryCreate(args.Source, UriKind.Absolute, out var origem) ||
+            !origem.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) ||
+            !HostDeDentro(origem.Host))
+        {
+            return;
+        }
         try
         {
             using var doc = JsonDocument.Parse(args.WebMessageAsJson);
@@ -1186,6 +1245,7 @@ public partial class MainWindow : Window
 
             if (url.StartsWith("//", StringComparison.Ordinal)) url = "https:" + url;
             if (url == _fotoContaUrl || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return;
+            if (!uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase) || !HostDeAvatar(uri.Host)) return;
 
             var bytes = await Http.GetByteArrayAsync(uri);
             _fotoContaUrl = url;
